@@ -1,0 +1,78 @@
+<%
+  function fmtSloDt(v) {
+    if (!v) return '';
+    const d = v instanceof Date ? v : new Date(v);
+    if (Number.isNaN(d.getTime())) return String(v);
+    const p = (n) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+%>
+<div class="p-4 sm:p-6 space-y-4">
+  <div>
+    <h1 class="text-xl font-bold text-slate-900">📜 Kronologija ZVOP-2 (<code class="font-mono text-base">KRONOLOGIJA</code>)</h1>
+    <p class="text-xs text-slate-500">
+      Revizijski dnevnik dogodkov (`PROJEKT_ID = <%= filters.projektId %>`, `OBRAT_ID = 1919`) — prikazanih <strong><%= (rows || []).length %></strong> zapisov.
+    </p>
+  </div>
+
+  <% if (error) { %>
+    <div class="bg-rose-50 border border-rose-300 text-rose-900 px-4 py-2.5 rounded-lg text-xs font-medium"><%= error %></div>
+  <% } %>
+
+  <!-- Orodna in filtrirna vrstica LEVO ZGORAJ (justify-start) -->
+  <form method="GET" action="/kronologija" class="bg-white rounded-xl shadow-sm border border-slate-200 p-3 flex flex-wrap items-end justify-start gap-2.5 text-xs">
+    <a href="/" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold">
+      ← Nazaj
+    </a>
+    <div>
+      <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Datum od</label>
+      <input type="text" name="datumOd" value="<%= filters.datumOd %>" data-ros-date="true" placeholder="dd.mm.yyyy" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+    </div>
+    <div>
+      <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Datum do</label>
+      <input type="text" name="datumDo" value="<%= filters.datumDo %>" data-ros-date="true" placeholder="dd.mm.yyyy" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono" />
+    </div>
+    <div class="w-64">
+      <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Iskanje po opisu</label>
+      <input type="text" name="q" value="<%= filters.q %>" placeholder="GDPR ZVOP2, EXPORT, GOST_ID..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+    </div>
+    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 font-medium text-slate-700 cursor-pointer">
+      <input type="checkbox" name="vsiObrati" value="1" <%= !filters.samo1919 ? 'checked' : '' %> class="rounded text-indigo-600" />
+      <span>Vsi projekti / obrati</span>
+    </label>
+    <button type="submit" class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">🔍 Filtriraj</button>
+    <a href="/kronologija" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold">Počisti</a>
+  </form>
+
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+    <table data-grid-filter="true" data-grid-id="gdpr-kronologija-grid" class="min-w-full text-xs divide-y divide-slate-200">
+      <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+        <tr>
+          <th class="px-3 py-2 text-left w-20">ID</th>
+          <th class="px-3 py-2 text-left w-40">Datum in ura</th>
+          <th class="px-3 py-2 text-left w-24">Oseba ID</th>
+          <th class="px-3 py-2 text-left w-44">Operater</th>
+          <th class="px-3 py-2 text-left w-20">Obrat</th>
+          <th class="px-3 py-2 text-left w-20">Projekt</th>
+          <th class="px-3 py-2 text-left">Opis operacije</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <% if (!rows || rows.length === 0) { %>
+          <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">V izbranem obdobju ni zapisov kronologije.</td></tr>
+        <% } %>
+        <% (rows || []).forEach(function(r) { %>
+          <tr class="hover:bg-slate-50">
+            <td class="px-3 py-1.5 font-mono text-slate-500"><%= r.KRONOLOG_AI %></td>
+            <td class="px-3 py-1.5 font-mono whitespace-nowrap"><%= fmtSloDt(r.DATUM_URA) %></td>
+            <td class="px-3 py-1.5 font-mono font-semibold text-slate-800"><%= r.OSEBA_ID ?? '' %></td>
+            <td class="px-3 py-1.5 text-slate-700"><%= r.OSEBA_NAZIV || '' %></td>
+            <td class="px-3 py-1.5 font-mono text-slate-600"><%= r.OBRAT_ID ?? '' %></td>
+            <td class="px-3 py-1.5 font-mono text-slate-600"><%= r.PROJEKT_ID ?? '' %></td>
+            <td class="px-3 py-1.5 text-slate-800"><%= r.OPIS_OPERACIJE || '' %></td>
+          </tr>
+        <% }); %>
+      </tbody>
+    </table>
+  </div>
+</div>

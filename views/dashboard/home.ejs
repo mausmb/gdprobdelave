@@ -1,0 +1,121 @@
+<div class="p-4 sm:p-6 space-y-5">
+  <div>
+    <h1 class="text-xl font-bold text-slate-900">🛡️ ROS Web GDPR Obdelave — ZVOP-2 Revizijska sled</h1>
+    <p class="text-xs text-slate-500 mt-0.5">
+      Centralni pregled dostopov in obdelav osebnih podatkov po ZVOP-2 (`PROJEKT_ID = <%= iniParams?.projektNo || 97 %>`, kronologija `OBRAT_ID = 1919`, izvor `<%= iniParams?.globalIzvor || 'GDPR' %>`).
+    </p>
+  </div>
+
+  <!-- Glavna akcijska vrstica VEDNO LEVO ZGORAJ (justify-start) -->
+  <div class="flex flex-wrap items-center justify-start gap-2 pb-3 border-b border-slate-200">
+    <% if (gdprFlags?.canZvop2) { %>
+      <a href="/zvop2/his" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm">
+        📋 Odpri Poročilo (HIS / Gostje)
+      </a>
+    <% } %>
+    <% if (gdprFlags?.canZvop2Zis) { %>
+      <a href="/zvop2/zis" class="px-3.5 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm">
+        🏥 Odpri Poročilo ZIS (Zdravstvo)
+      </a>
+    <% } %>
+    <% if (gdprFlags?.canZvop2) { %>
+      <a href="/zvop2/osebe" class="px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm">
+        👤 Odpri Poročilo osebe
+      </a>
+    <% } %>
+    <a href="/kronologija" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+      📜 Kronologija (1919)
+    </a>
+    <% if (user && (user.isAdmin || user.isXXL)) { %>
+      <a href="/admin/prioritete" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+        🔑 Prioritete (#<%= iniParams?.projektNo || 97 %>)
+      </a>
+      <a href="/admin/ini" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold">
+        ⚙️ Nastavitve (GDPRINI)
+      </a>
+    <% } %>
+  </div>
+
+  <% if (!gdprFlags?.canZvop2 && !gdprFlags?.canZvop2Zis) { %>
+    <div class="p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs space-y-1">
+      <div class="font-bold">⚠️ Vaš uporabniški račun trenutno nima dodeljenih ZVOP-2 pravic (`GDPRZVOP2` / `GDPRZVOP2ZIS`).</div>
+      <div>Obrnite se na skrbnika sistema za dodelitev pravic v modulu Prioritete (`PROJEKT_ID = <%= iniParams?.projektNo || 97 %>`).</div>
+    </div>
+  <% } %>
+
+  <!-- Pregledna tabela modulov in pooblastil z univerzalnim grid filtrom -->
+  <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-x-auto">
+    <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-slate-700">Pregled ZVOP-2 revizijskih modulov in pooblastil</h2>
+      <span class="text-[11px] text-slate-500">Operater: <strong><%= user?.naziv || user?.username %></strong> (ID: <%= user?.osebaId || user?.id %>)</span>
+    </div>
+    <table data-grid-filter="true" data-grid-id="gdpr-home-modules-grid" class="min-w-full text-xs divide-y divide-slate-200">
+      <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+        <tr>
+          <th class="px-3 py-2 text-left">Modul</th>
+          <th class="px-3 py-2 text-left">Vir podatkov (`DBRECEPC`)</th>
+          <th class="px-3 py-2 text-left">Zahtevana pravica</th>
+          <th class="px-3 py-2 text-left">Status dostopa</th>
+          <th class="px-3 py-2 text-left">Revizijska sled vpogleda</th>
+          <th class="px-3 py-2 text-left" data-no-filter="1">Akcija</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-900">Poročilo (HIS / Gostje)</td>
+          <td class="px-3 py-2.5 font-mono text-slate-600">GDPR_HIS</td>
+          <td class="px-3 py-2.5 font-mono">GDPRZVOP2</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold <%= gdprFlags?.canZvop2 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' %>">
+              <%= gdprFlags?.canZvop2 ? 'DOVOLJENO' : 'NI PRAVICE' %>
+            </span>
+          </td>
+          <td class="px-3 py-2.5 text-slate-600">KRONOLOGIJA (1919) + GDPR_GOST / GDPR_OSEBA</td>
+          <td class="px-3 py-2.5">
+            <% if (gdprFlags?.canZvop2) { %>
+              <a href="/zvop2/his" class="px-2.5 py-1 rounded bg-indigo-600 hover:bg-indigo-700 text-white font-semibold">Odpri</a>
+            <% } else { %>
+              <span class="text-slate-400">Zaklenjeno</span>
+            <% } %>
+          </td>
+        </tr>
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-900">Poročilo ZIS (Zdravstvo)</td>
+          <td class="px-3 py-2.5 font-mono text-slate-600">GDPR_ZIS</td>
+          <td class="px-3 py-2.5 font-mono">GDPRZVOP2ZIS</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold <%= gdprFlags?.canZvop2Zis ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' %>">
+              <%= gdprFlags?.canZvop2Zis ? 'DOVOLJENO' : 'NI PRAVICE' %>
+            </span>
+          </td>
+          <td class="px-3 py-2.5 text-slate-600">KRONOLOGIJA (1919) + GDPR_GOST / GDPR_OSEBA (+ Eksterni ID)</td>
+          <td class="px-3 py-2.5">
+            <% if (gdprFlags?.canZvop2Zis) { %>
+              <a href="/zvop2/zis" class="px-2.5 py-1 rounded bg-teal-600 hover:bg-teal-700 text-white font-semibold">Odpri</a>
+            <% } else { %>
+              <span class="text-slate-400">Zaklenjeno</span>
+            <% } %>
+          </td>
+        </tr>
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2.5 font-bold text-slate-900">Poročilo osebe (Zaposleni)</td>
+          <td class="px-3 py-2.5 font-mono text-slate-600">GDPR_OSEBA</td>
+          <td class="px-3 py-2.5 font-mono">GDPRZVOP2</td>
+          <td class="px-3 py-2.5">
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold <%= gdprFlags?.canZvop2 ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' %>">
+              <%= gdprFlags?.canZvop2 ? 'DOVOLJENO' : 'NI PRAVICE' %>
+            </span>
+          </td>
+          <td class="px-3 py-2.5 text-slate-600">KRONOLOGIJA (1919) + GDPR_OSEBA</td>
+          <td class="px-3 py-2.5">
+            <% if (gdprFlags?.canZvop2) { %>
+              <a href="/zvop2/osebe" class="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white font-semibold">Odpri</a>
+            <% } else { %>
+              <span class="text-slate-400">Zaklenjeno</span>
+            <% } %>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,0 +1,128 @@
+@echo off
+setlocal
+cd /d "%~dp0"
+
+:: Nastavitev Windows Credential Manager (GCM) in UTF-8 konzole
+git config --global credential.helper manager >nul 2>&1
+chcp 65001 >nul
+title ROS GDPR Obdelave - Git Commit in Push
+
+set "REPO_URL=https://github.com/mausmb/gdprobdelave.git"
+set "DEFAULT_BRANCH=main"
+set "NO_PAUSE=0"
+
+if /i "%~1"=="--nopause" set "NO_PAUSE=1"
+if /i "%~2"=="--nopause" set "NO_PAUSE=1"
+if /i "%~3"=="--nopause" set "NO_PAUSE=1"
+
+:: Preberi trenutno aktivno vejo, ce .git ze obstaja
+if exist ".git" (
+    for /f "delims=" %%B in ('git branch --show-current 2^>nul') do (
+        if not "%%B"=="" set "DEFAULT_BRANCH=%%B"
+    )
+)
+
+echo ========================================================
+echo   ROS GDPR Obdelave - Git Commit ^& Push na GitHub
+echo   Mapa:        %~dp0
+echo   Repozitorij: %REPO_URL%
+echo ========================================================
+echo.
+
+if exist ".git" (
+    echo Lokalno razpolozljive veje ^(branches^):
+    git branch --list
+    echo.
+)
+
+set "BRANCH=%DEFAULT_BRANCH%"
+if "%NO_PAUSE%"=="1" goto :AFTER_BRANCH_PROMPT
+set "INPUT_BRANCH="
+set /p INPUT_BRANCH="Vnesite vejo / branch (Enter za privzeto [%DEFAULT_BRANCH%]): "
+if not "%INPUT_BRANCH%"=="" set "BRANCH=%INPUT_BRANCH%"
+:AFTER_BRANCH_PROMPT
+
+:: Inicializiraj repozitorij, ce se ne obstaja
+if not exist ".git" (
+    echo Inicializacija Git repozitorija ^(veja %BRANCH%^)...
+    git init -b %BRANCH%
+)
+
+:: Ohrani kodne tabele (CP1250 / UTF-8) brez samodejnega spreminjanja koncev vrstic
+git config core.autocrlf false
+
+:: Vedno preveri in nastavi pravi oddaljeni repozitorij
+git remote get-url origin >nul 2>&1
+if errorlevel 1 (
+    git remote add origin %REPO_URL%
+) else (
+    git remote set-url origin %REPO_URL%
+)
+
+:: Preklopi oz. zagotovi izbrano vejo
+git symbolic-ref -q HEAD >nul 2>&1
+git checkout %BRANCH% >nul 2>&1
+if errorlevel 1 (
+    git checkout -B %BRANCH% >nul 2>&1
+)
+
+:: Varnostna zascita: zagotovi .gitignore za obcutljive datoteke
+if not exist ".gitignore" (
+    echo node_modules/>.gitignore
+    echo config/config.json>>.gitignore
+    echo config/sessions/>>.gitignore
+    echo sessions/>>.gitignore
+    echo *.log>>.gitignore
+    echo .env>>.gitignore
+)
+
+echo.
+echo Aktivna veja: %BRANCH%
+echo Trenutno stanje repozitorija:
+echo --------------------------------------------------------
+git status -s
+echo --------------------------------------------------------
+echo.
+
+if not "%~1"=="" if /i not "%~1"=="--nopause" (
+    set "COMMIT_MSG=%~1"
+    goto :DO_COMMIT
+)
+
+set "COMMIT_MSG="
+if "%NO_PAUSE%"=="1" goto :AFTER_MSG_PROMPT
+set /p COMMIT_MSG="Vnesite opis sprememb (Enter za privzeto): "
+:AFTER_MSG_PROMPT
+if "%COMMIT_MSG%"=="" set "COMMIT_MSG=Posodobitev GdprObdelave (%DATE% %TIME:~0,8%)"
+
+:DO_COMMIT
+echo.
+echo [1/3] Dodajanje sprememb ^(git add . brez obcutljivih datotek^)...
+git add .
+git reset HEAD -- config/config.json config/sessions sessions .env >nul 2>&1
+
+echo.
+echo [2/3] Belezenje sprememb ^(git commit^)...
+git diff --cached --quiet
+if errorlevel 1 (
+    git commit -m "%COMMIT_MSG%"
+) else (
+    echo Ni novih lokalnih sprememb za commit. Preverjam sinhronizacijo z GitHub...
+)
+
+echo.
+echo [3/3] Posiljanje na GitHub ^(git push -u origin %BRANCH%^)...
+git push -u origin %BRANCH%
+
+echo.
+echo ========================================================
+if %ERRORLEVEL% EQU 0 (
+    echo   [USPEH] Spremembe so uspesno poslane na GitHub ^(%BRANCH%^)!
+) else (
+    echo   [OPOZORILO/NAPAKA] Prislo je do tezave pri posiljanju.
+)
+echo ========================================================
+echo.
+
+if "%NO_PAUSE%"=="0" pause
+endlocal

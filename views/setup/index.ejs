@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %></title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/vendor/ros-grid-filter.js"></script>
+  <script defer src="https://unpkg.com/alpinejs@3.13.10/dist/cdn.min.js"></script>
+</head>
+<body class="bg-slate-100 min-h-screen py-6 px-4 text-slate-800">
+  <div class="max-w-4xl mx-auto space-y-4">
+    <div>
+      <h1 class="text-xl font-bold text-slate-900">Začetna nastavitev baze — ROS Web GDPR Obdelave (`ZVOP-2`)</h1>
+      <p class="text-xs text-slate-500">Konfiguracija povezave `DBRECEPC` (Oracle `EE8MSWIN1250` ali MS SQL, privzeta vrata `3035`, `PROJEKT_ID = 97`).</p>
+    </div>
+
+    <!-- Orodna vrstica LEVO ZGORAJ (justify-start) -->
+    <div class="flex flex-wrap items-center justify-start gap-2 pb-3 border-b border-slate-200">
+      <a href="/" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg">
+        ← Nazaj na aplikacijo
+      </a>
+      <button type="submit" form="setupForm" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-4 py-2 rounded-lg cursor-pointer">
+        Shrani in preveri povezavo
+      </button>
+      <a href="/login" class="bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 text-xs font-semibold px-3 py-2 rounded-lg">
+        Na prijavo (/login)
+      </a>
+    </div>
+
+    <% if (message) { %>
+      <div class="p-3 bg-emerald-50 border border-emerald-300 text-emerald-800 rounded-lg text-xs font-medium"><%= message %></div>
+    <% } %>
+    <% if (error) { %>
+      <div class="p-3 bg-rose-50 border border-rose-300 text-rose-800 rounded-lg text-xs font-medium"><%= error %></div>
+    <% } %>
+
+    <form id="setupForm" method="POST" action="/setup/save" data-dirty-guard="true" class="space-y-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Tip baze</label>
+          <select name="dbType" class="w-full border border-slate-300 rounded px-2.5 py-1.5">
+            <option value="ORACLE" <%= (cfg.dbType || 'ORACLE') === 'ORACLE' ? 'selected' : '' %>>ORACLE (EE8MSWIN1250)</option>
+            <option value="MSSQL" <%= cfg.dbType === 'MSSQL' ? 'selected' : '' %>>MS SQL</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Vrata strežnika (TCP)</label>
+          <input type="number" name="appPort" value="<%= cfg.appPort || 3035 %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">64-bit Oracle Instant Client</label>
+          <input type="text" name="clientPath64" value="<%= cfg.oracle?.clientPath64 || 'C:\\oracle\\instantclient_19_24' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">TNS_ADMIN</label>
+          <input type="text" name="tnsAdmin" value="<%= cfg.oracle?.tnsAdmin || 'C:\\app\\client\\pc\\product\\12.1.0\\client_1\\network\\admin' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+        </div>
+      </div>
+
+      <% const c = cfg.connections?.DBRECEPC || {}; %>
+      <div class="bg-white border border-slate-200 rounded-xl p-4 text-xs space-y-3">
+        <h2 class="font-bold text-slate-800">DBRECEPC — Glavna baza ZVOP-2 (`GDPR_HIS`, `GDPR_ZIS`, `GDPR_OSEBA`, `OSEBJE`, `GOST`, `KRONOLOGIJA`)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Uporabnik</label>
+            <input type="text" name="DBRECEPC_user" value="<%= c.user || 'RCPS' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Geslo (prazno = ohrani obstoječe)</label>
+            <input type="password" name="DBRECEPC_password" value="" class="w-full border border-slate-300 rounded px-2.5 py-1.5" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">Oracle TNS / Connect String</label>
+            <input type="text" name="DBRECEPC_connectString" value="<%= c.connectString || 'ROS' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">MS SQL Strežnik (če MS SQL)</label>
+            <input type="text" name="DBRECEPC_host" value="<%= c.host || 'localhost' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">MS SQL Vrata</label>
+            <input type="number" name="DBRECEPC_port" value="<%= c.port || 1433 %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-600 mb-1">MS SQL Baza</label>
+            <input type="text" name="DBRECEPC_database" value="<%= c.database || 'ROSC' %>" class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-4 text-xs">
+        <label class="block font-semibold text-slate-700 mb-1">Opcijski uvoz obstoječe datoteke `GDPR.ini` v tabelo `GDPRINI`</label>
+        <input
+          type="text"
+          name="importIniPath"
+          value=""
+          placeholder="npr. C:\GeminiCli\Delphi\GDPR_OBDELAVE\Win32\Debug\GDPR.ini"
+          class="w-full border border-slate-300 rounded px-2.5 py-1.5 font-mono"
+        />
+      </div>
+    </form>
+
+    <% if (statuses && statuses.length > 0) { %>
+      <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-700">Stanje DB povezav</div>
+        <table data-grid-filter="true" data-grid-id="gdpr-setup-pools-grid" class="min-w-full text-xs divide-y divide-slate-200">
+          <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+            <tr>
+              <th class="px-3 py-2 text-left">Alias</th>
+              <th class="px-3 py-2 text-left">Stanje</th>
+              <th class="px-3 py-2 text-left">Uporabnik / Cilj</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% statuses.forEach(function(s) { %>
+              <tr>
+                <td class="px-3 py-2 font-mono font-semibold"><%= s.alias %></td>
+                <td class="px-3 py-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold <%= s.ready ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800' %>">
+                    <%= s.ready ? 'POVEZANO' : 'NI POVEZAVE' %>
+                  </span>
+                </td>
+                <td class="px-3 py-2 font-mono text-slate-600"><%= s.sharedWith ? ('-> ' + s.sharedWith) : ((s.user || '-') + '@' + (s.target || '-')) %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    <% } %>
+  </div>
+
+  <%- include('partials/uiDialogs') %>
+  <script defer src="/vendor/ros-dirty-guard.js"></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+{
+  "appPort": 3035,
+  "appHost": "0.0.0.0",
+  "dbType": "ORACLE",
+  "oracle": {
+    "clientMode": "64bit",
+    "clientPath64": "C:\\oracle\\instantclient_19_24",
+    "tnsAdmin": "C:\\app\\client\\pc\\product\\12.1.0\\client_1\\network\\admin"
+  },
+  "connections": {
+    "DBRECEPC": {
+      "user": "RCPS",
+      "password": "",
+      "connectString": "ROS",
+      "host": "localhost",
+      "port": 1433,
+      "database": "ROSC"
+    },
+    "GASTRO": {
+      "sameAs": "DBRECEPC",
+      "user": "GASTS",
+      "password": "",
+      "connectString": "ROS",
+      "host": "localhost",
+      "port": 1433,
+      "database": "ROSC"
+    }
+  }
+}

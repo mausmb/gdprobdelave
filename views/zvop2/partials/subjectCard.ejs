@@ -1,0 +1,107 @@
+<!-- Varovani ZVOP-2 panel pnlGosti (kartica Gosta ali Osebe/Operaterja) -->
+<div
+  x-show="cardOpen"
+  x-cloak
+  class="bg-indigo-50/70 border-2 border-indigo-300 rounded-xl p-4 shadow-sm space-y-3"
+>
+  <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-200">
+    <div class="flex items-center gap-2">
+      <span class="px-2 py-0.5 rounded bg-indigo-700 text-white text-[10px] font-bold uppercase tracking-wider">ZVOP-2 Evidentiran vpogled</span>
+      <h3 class="text-xs font-bold text-slate-900" x-text="cardData?.roleLabel || 'Osebni podatki'"></h3>
+      <template x-if="cardLoading">
+        <span class="text-[11px] text-indigo-700 font-semibold">⏳ Nalagam...</span>
+      </template>
+    </div>
+    <div class="flex items-center justify-start gap-2">
+      <button
+        type="button"
+        @click="closeCard()"
+        class="px-3 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold cursor-pointer"
+      >
+        ✕ Preklic / Zapri
+      </button>
+    </div>
+  </div>
+
+  <template x-if="!cardLoading && cardData && !cardData.found">
+    <div class="text-xs text-amber-800 bg-amber-50 border border-amber-300 rounded-lg px-3 py-2">
+      Matični zapis za izbrani ID v šifrantu ne obstaja več (ali je bil izbrisan).
+    </div>
+  </template>
+
+  <!-- Kartica GOST (FormZvop2 / FormZvop2Zis pnlGosti) -->
+  <template x-if="cardData && cardData.cardType === 'gost'">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">ID (`GOST_ID`)</label>
+        <input type="text" readonly :value="cardData.entity?.GOST_ID ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900" />
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Naziv</label>
+        <input type="text" readonly :value="cardData.entity?.NAZIV ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-semibold text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Datum rojstva / Spol</label>
+        <input type="text" readonly :value="[cardData.entity?.DAT_ROJSTVA_EU, cardData.entity?.SPOL].filter(Boolean).join(' · ')" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-800" />
+      </div>
+      <div class="sm:col-span-2">
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Naslov (`NAS_ULICA`)</label>
+        <input type="text" readonly :value="cardData.entity?.NAS_ULICA ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Pošta in kraj</label>
+        <input type="text" readonly :value="[cardData.entity?.NAS_POSTA, cardData.entity?.NAS_KRAJ].filter(Boolean).join(' ')" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Država</label>
+        <input type="text" readonly :value="cardData.entity?.DRZAVA ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">EMŠO</label>
+        <input type="text" readonly :value="cardData.entity?.EMSO ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">ZZZS Številka</label>
+        <input type="text" readonly :value="cardData.entity?.ZZZSSTEV ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Tel. št.</label>
+        <input type="text" readonly :value="[cardData.entity?.TEL, cardData.entity?.FAX].filter(Boolean).join(' / ')" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Email</label>
+        <input type="text" readonly :value="cardData.entity?.EMAIL ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+    </div>
+  </template>
+
+  <!-- Kartica OSEBJE (FormZvop2Osebe pnlGosti ali Vpisal operater) -->
+  <template x-if="cardData && cardData.cardType === 'oseba'">
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">ID (`OSEBA_ID`)</label>
+        <input type="text" readonly :value="cardData.entity?.OSEBA_ID ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono font-bold text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Naziv</label>
+        <input type="text" readonly :value="cardData.entity?.NAZIV ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-semibold text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Up. ime (`UPORABNISKO_IME`)</label>
+        <input type="text" readonly :value="cardData.entity?.UPORABNISKO_IME ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-900" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Oddelek</label>
+        <input type="text" readonly :value="cardData.entity?.ODDELEK ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Knj. šifra (`KNJIG_SIFRA`)</label>
+        <input type="text" readonly :value="cardData.entity?.KNJIG_SIFRA ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white font-mono text-slate-800" />
+      </div>
+      <div>
+        <label class="block text-[10px] font-bold uppercase text-slate-500">Email</label>
+        <input type="text" readonly :value="cardData.entity?.EMAIL ?? ''" class="w-full mt-0.5 px-2.5 py-1.5 rounded border border-slate-300 bg-white text-slate-800" />
+      </div>
+    </div>
+  </template>
+</div>

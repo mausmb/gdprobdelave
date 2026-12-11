@@ -1,0 +1,40 @@
+-- ============================================================================
+-- 02_snapshot_and_compare.sql
+-- Primerjava agregacij, filtrov (-1 za NULL) in revizijske sledi med Delphi in Web
+-- Kodna tabela: EE8MSWIN1250 (Windows-1250 brez UTF-8 BOM)
+-- ============================================================================
+
+-- 1. Kontrola števila testnih interakcij v GDPR_OSEBA po izvoru
+SELECT CAST(IZVOR AS VARCHAR(15)) AS IZVOR, COUNT(OSEBA_ID) AS STEVILO
+FROM GDPR_OSEBA
+WHERE OPIS LIKE '[REGTEST_GDPR_97]%'
+GROUP BY CAST(IZVOR AS VARCHAR(15))
+ORDER BY COUNT(OSEBA_ID) DESC;
+
+-- 2. Kontrola filtra VPISAL_ID = -1 (vrne samo zapise, kjer je VPISAL_OSEBA_ID IS NULL)
+SELECT DATUM, VPISAL_OSEBA_ID, OSEBA_ID, IZVOR, OPIS
+FROM GDPR_OSEBA
+WHERE OPIS LIKE '[REGTEST_GDPR_97]%'
+  AND VPISAL_OSEBA_ID IS NULL
+ORDER BY DATUM DESC;
+
+-- 3. Kontrola zapisov v KRONOLOGIJA (PROJEKT_ID = 97, OBRAT_ID = 1919)
+SELECT KRONOLOG_AI, DATUM_URA, OBRAT_ID, PROJEKT_ID, OSEBA_ID, OPIS_OPERACIJE
+FROM KRONOLOGIJA
+WHERE PROJEKT_ID = 97
+  AND OBRAT_ID = 1919
+  AND OPIS_OPERACIJE LIKE 'GDPR ZVOP2%'
+ORDER BY KRONOLOG_AI DESC;
+
+-- 4. Kontrola ZVOP-2 samorevizijskih vpisov (IZVOR = 'GDPR')
+SELECT DATUM, VPISAL_OSEBA_ID, GOST_ID, IZVOR, OPIS
+FROM GDPR_GOST
+WHERE IZVOR = 'GDPR'
+  AND OPIS LIKE '%GDPR%'
+ORDER BY DATUM DESC;
+
+SELECT DATUM, VPISAL_OSEBA_ID, OSEBA_ID, IZVOR, OPIS
+FROM GDPR_OSEBA
+WHERE IZVOR = 'GDPR'
+  AND OPIS LIKE '%GDPR%'
+ORDER BY DATUM DESC;

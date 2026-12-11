@@ -1,0 +1,584 @@
+<script>
+  window.createZvop2PageState = function (init) {
+    return {
+      mode: init.mode,
+      subjectCol: init.subjectCol,
+      subjectType: init.subjectType,
+      hasEksterni: Boolean(init.hasEksterni),
+      datumOd: init.datumOd,
+      datumDo: init.datumDo,
+      filterBy: init.filterBy || '',
+      q: init.q || '',
+      dashOpen: true,
+      selectedRowIdx: init.hasRows ? 0 : -1,
+      selectedRow: init.firstRow || null,
+      cardOpen: false,
+      cardLoading: false,
+      cardData: null,
+
+      toggleFilterMode(targetMode) {
+        if (this.filterBy === targetMode) {
+          this.filterBy = '';
+        } else {
+          this.filterBy = targetMode;
+        }
+      },
+
+      setPresetDays(daysBack) {
+        if (window.RosDate) {
+          const today = window.RosDate.todaySlo();
+          this.datumDo = today;
+          this.datumOd = window.RosDate.addDaysSlo(today, -daysBack);
+        }
+        this.$nextTick(() => this.$refs.periodForm.submit());
+      },
+
+      drillFromSummary(targetMode, rawVal) {
+        const val = rawVal === null || rawVal === undefined || String(rawVal).trim() === '' ? '' : String(rawVal).trim();
+        this.filterBy = targetMode;
+        this.q = val;
+        this.$nextTick(() => this.$refs.searchForm.submit());
+      },
+
+      canUseF2() {
+        return this.filterBy === 'vpisal' || (this.subjectType === 'oseba' && this.filterBy === 'subject');
+      },
+
+      openF2IfApplicable(evt) {
+        if (!this.canUseF2()) {
+          if (evt && evt.type === 'click') {
+            this.filterBy = 'vpisal';
+          } else {
+            return;
+          }
+        }
+        if (evt) evt.preventDefault();
+        if (typeof window.rosOpenF2Lookup === 'function') {
+          window.rosOpenF2Lookup({
+            type: 'osebje',
+            title: this.filterBy === 'vpisal'
+              ? 'F2 Iskanje operaterja (Vpisal — OSEBJE)'
+              : 'F2 Iskanje zaposlene osebe (OSEBJE)',
+            initialQuery: this.q,
+            returnFocusEl: this.$refs.searchBoxInput,
+            onSelect: (item) => {
+              if (item && item.ID !== undefined && item.ID !== null) {
+                this.q = String(item.ID);
+                this.$nextTick(() => this.$refs.searchForm.submit());
+              }
+            }
+          });
+        }
+      },
+
+      selectDetailRow(idx, rowObj) {
+        this.selectedRowIdx = idx;
+        this.selectedRow = rowObj;
+        // Ekvivalent Delphi dsPodatkiDataChange: če je kartica že odprta, samodejno osveži vpogled za novo vrstico
+        if (this.cardOpen) {
+          this.inspectSelected(true);
+        }
+      },
+
+      closeCard() {
+        this.cardOpen = false;
+      },
+
+      async inspectSelected(keepOpen = false) {
+        if (!this.selectedRow) {
+          if (window.uiAlert) {
+            window.uiAlert('Najprej zaženite Iskanje in v spodnji tabeli izberite vrstico za vpogled.', 'ZVOP-2 Vpogled');
+          }
+          return;
+        }
+        if (this.filterBy !== 'subject' && this.filterBy !== 'vpisal') {
+          if (window.uiAlert) {
+            window.uiAlert(
+              'Za vpogled v osebne podatke označite preklopnik "' + init.subjectLabel + '" (za vpogled subjekta) ali "Vpisal" (za vpogled operaterja), enako kot v Delphi aplikaciji.',
+              'Izbira vrste vpogleda'
+            );
+          }
+          return;
+        }
+
+        if (!keepOpen && this.cardOpen) {
+          this.cardOpen = false;
+          return;
+        }
+
+        const isVpisal = this.filterBy === 'vpisal';
+        const targetId = isVpisal ? this.selectedRow.VPISAL_OSEBA_ID : this.selectedRow[this.subjectCol];
+        if (!targetId || Number(targetId) <= 0) {
+          if (window.uiAlert) {
+            window.uiAlert('Izbrana vrstica nima številčne šifre (' + (isVpisal ? 'VPISAL_OSEBA_ID' : this.subjectCol) + ') za vpogled.', 'Ni šifre');
+          }
+          return;
+        }
+
+        this.cardOpen = true;
+        this.cardLoading = true;
+        try {
+          const qs = new URLSearchParams({
+            kind: isVpisal ? 'vpisal' : 'subject',
+            id: String(targetId),
+            datumOd: this.datumOd || '',
+            datumDo: this.datumDo || ''
+          });
+          const resp = await fetch('/zvop2/' + encodeURIComponent(this.mode) + '/inspect?' + qs.toString());
+          const data = await resp.json();
+          if (!resp.ok || !data.ok) {
+            this.cardOpen = false;
+            if (window.uiAlert) window.uiAlert(data.error || 'Napaka pri vpogledu podatkov.', 'Napaka');
+            return;
+          }
+          this.cardData = data;
+        } catch (err) {
+          this.cardOpen = false;
+          if (window.uiAlert) window.uiAlert(err.message || 'Napaka pri komunikaciji s strežnikom.', 'Napaka');
+        } finally {
+          this.cardLoading = false;
+        }
+      },
+
+      exportUrl(gridKey, format) {
+        const qs = new URLSearchParams({
+          grid: gridKey,
+          format: format || 'csv',
+          datumOd: this.datumOd || '',
+          datumDo: this.datumDo || '',
+          filterBy: this.filterBy || '',
+          q: this.q || ''
+        });
+        return '/zvop2/' + encodeURIComponent(this.mode) + '/export?' + qs.toString();
+      }
+    };
+  };
+</script>
+
+<%
+  const firstRowJson = (detail.rows && detail.rows.length > 0) ? detail.rows[0] : null;
+  const pageInit = {
+    mode: cfg.mode,
+    subjectCol: cfg.subjectCol,
+    subjectLabel: cfg.subjectLabel,
+    subjectType: cfg.subjectType,
+    hasEksterni: cfg.hasEksterni,
+    datumOd: filters.datumOd,
+    datumDo: filters.datumDo,
+    filterBy: filters.filterBy,
+    q: filters.q,
+    hasRows: Boolean(detail.rows && detail.rows.length > 0),
+    firstRow: firstRowJson
+  };
+%>
+
+<div
+  class="p-3 sm:p-5 space-y-4"
+  x-data='createZvop2PageState(<%- JSON.stringify(pageInit).replace(/</g, "\\u003c").replace(/\x27/g, "\\u0027") %>)'
+>
+  <!-- Naslov pogleda -->
+  <div class="flex flex-wrap items-baseline justify-between gap-2">
+    <div>
+      <h1 class="text-lg sm:text-xl font-bold text-slate-900"><%= cfg.title %></h1>
+      <p class="text-xs text-slate-500"><%= cfg.subtitle %></p>
+    </div>
+    <div class="flex items-center gap-2 text-xs">
+      <span class="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 font-bold">
+        Število interakcij: <%= totalInteractions %>
+      </span>
+      <% if (detail.searched) { %>
+        <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 font-bold">
+          Št. zapisov: <%= detail.totalMatching %>
+        </span>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- 1. ZGORNJA ORODNA VRSTICA OBDOBJA — VEDNO LEVO ZGORAJ (justify-start, sticky) -->
+  <form
+    x-ref="periodForm"
+    method="GET"
+    action="/zvop2/<%= cfg.slug %>"
+    class="sticky top-0 z-20 bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex flex-wrap items-end justify-start gap-2.5 text-xs"
+  >
+    <a
+      href="/"
+      class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold"
+    >
+      ← Nazaj
+    </a>
+
+    <div>
+      <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">Obdobje od (`00:00:01`)</label>
+      <input
+        type="text"
+        name="datumOd"
+        x-model="datumOd"
+        data-ros-date="true"
+        placeholder="dd.mm.yyyy"
+        class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono bg-slate-50/50 focus:bg-white"
+      />
+    </div>
+
+    <div>
+      <label class="block text-[10px] font-bold uppercase text-slate-500 mb-0.5">do (`23:59:59`)</label>
+      <input
+        type="text"
+        name="datumDo"
+        x-model="datumDo"
+        data-ros-date="true"
+        placeholder="dd.mm.yyyy"
+        class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono bg-slate-50/50 focus:bg-white"
+      />
+    </div>
+
+    <button
+      type="submit"
+      class="px-4 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shadow-sm cursor-pointer"
+    >
+      🔄 Odpri obdobje
+    </button>
+
+    <button
+      type="button"
+      @click="setPresetDays(1)"
+      class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer"
+    >
+      Včeraj–Danes
+    </button>
+    <button
+      type="button"
+      @click="setPresetDays(7)"
+      class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer"
+    >
+      7 dni
+    </button>
+    <button
+      type="button"
+      @click="setPresetDays(30)"
+      class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-medium cursor-pointer"
+    >
+      30 dni
+    </button>
+
+    <button
+      type="button"
+      @click="dashOpen = !dashOpen"
+      class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold cursor-pointer"
+    >
+      <span x-text="dashOpen ? '▾ Skrij povzetke' : '▸ Prikaži povzetke'"></span>
+    </button>
+  </form>
+
+  <!-- 2. NADZORNI AGREGACIJSKI GRIDI OBDOBJA (pnlDash: 3 oz. 4 pri ZIS, vsi z data-grid-filter="true") -->
+  <div
+    x-show="dashOpen"
+    class="grid grid-cols-1 <%= cfg.hasEksterni ? 'lg:grid-cols-4' : 'lg:grid-cols-3' %> gap-3"
+  >
+    <!-- Grid 1: Po GOST_ID / OSEBA_ID -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden">
+      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-start gap-1.5">
+        <span class="text-xs font-bold text-slate-800 mr-auto">Po `<%= cfg.subjectCol %>` (<%= perSubject.length %>)</span>
+        <a :href="exportUrl('perSubject', 'xlsx')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">XLSX</a>
+        <a :href="exportUrl('perSubject', 'csv')" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold">CSV</a>
+      </div>
+      <div class="max-h-56 overflow-y-auto">
+        <table data-grid-filter="true" data-grid-id="zvop2-<%= cfg.slug %>-persubject-grid" class="min-w-full text-xs divide-y divide-slate-200">
+          <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+            <tr>
+              <th class="px-2.5 py-1.5 text-left"><%= cfg.subjectHeader %></th>
+              <th class="px-2.5 py-1.5 text-right w-24">Število</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (!perSubject || perSubject.length === 0) { %>
+              <tr><td colspan="2" class="px-3 py-4 text-center text-slate-400">Ni zapisov v obdobju.</td></tr>
+            <% } %>
+            <% (perSubject || []).forEach(function(r) { const sid = r[cfg.subjectCol]; %>
+              <tr
+                @click="drillFromSummary('subject', '<%= sid === null || sid === undefined ? '-1' : sid %>')"
+                title="Kliknite za podroben prikaz zapisov tega ID-ja"
+                class="hover:bg-indigo-50 cursor-pointer transition-colors"
+              >
+                <td class="px-2.5 py-1.5 font-mono font-semibold text-indigo-700"><%= sid ?? '(NULL)' %></td>
+                <td class="px-2.5 py-1.5 font-mono text-right font-bold text-slate-800"><%= r.STEVILO %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Grid 2: Po VPISAL_OSEBA_ID -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden">
+      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-start gap-1.5">
+        <span class="text-xs font-bold text-slate-800 mr-auto">Po `VPISAL_OSEBA_ID` (<%= perVpisal.length %>)</span>
+        <a :href="exportUrl('perVpisal', 'xlsx')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">XLSX</a>
+        <a :href="exportUrl('perVpisal', 'csv')" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold">CSV</a>
+      </div>
+      <div class="max-h-56 overflow-y-auto">
+        <table data-grid-filter="true" data-grid-id="zvop2-<%= cfg.slug %>-pervpisal-grid" class="min-w-full text-xs divide-y divide-slate-200">
+          <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+            <tr>
+              <th class="px-2.5 py-1.5 text-left w-24">Vpisal ID</th>
+              <th class="px-2.5 py-1.5 text-left">Operater</th>
+              <th class="px-2.5 py-1.5 text-right w-20">Število</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (!perVpisal || perVpisal.length === 0) { %>
+              <tr><td colspan="3" class="px-3 py-4 text-center text-slate-400">Ni zapisov v obdobju.</td></tr>
+            <% } %>
+            <% (perVpisal || []).forEach(function(r) { const vid = r.VPISAL_OSEBA_ID; %>
+              <tr
+                @click="drillFromSummary('vpisal', '<%= vid === null || vid === undefined ? '' : vid %>')"
+                title="Kliknite za podroben prikaz zapisov tega operaterja"
+                class="hover:bg-indigo-50 cursor-pointer transition-colors"
+              >
+                <td class="px-2.5 py-1.5 font-mono font-semibold text-indigo-700"><%= vid ?? '(NULL)' %></td>
+                <td class="px-2.5 py-1.5 text-slate-700 truncate"><%= r.VPISAL_NAZIV || (vid === null || vid === undefined ? 'Sistemski / brez ID' : '-') %></td>
+                <td class="px-2.5 py-1.5 font-mono text-right font-bold text-slate-800"><%= r.STEVILO %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Grid 3: Po IZVOR -->
+    <div class="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden">
+      <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-start gap-1.5">
+        <span class="text-xs font-bold text-slate-800 mr-auto">Po `IZVOR` (<%= perIzvor.length %>)</span>
+        <a :href="exportUrl('perIzvor', 'xlsx')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">XLSX</a>
+        <a :href="exportUrl('perIzvor', 'csv')" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold">CSV</a>
+      </div>
+      <div class="max-h-56 overflow-y-auto">
+        <table data-grid-filter="true" data-grid-id="zvop2-<%= cfg.slug %>-perizvor-grid" class="min-w-full text-xs divide-y divide-slate-200">
+          <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+            <tr>
+              <th class="px-2.5 py-1.5 text-left">Izvor</th>
+              <th class="px-2.5 py-1.5 text-right w-24">Število</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <% if (!perIzvor || perIzvor.length === 0) { %>
+              <tr><td colspan="2" class="px-3 py-4 text-center text-slate-400">Ni zapisov v obdobju.</td></tr>
+            <% } %>
+            <% (perIzvor || []).forEach(function(r) { %>
+              <tr class="hover:bg-slate-50">
+                <td class="px-2.5 py-1.5 font-mono font-semibold text-slate-800"><%= r.IZVOR || '(prazno)' %></td>
+                <td class="px-2.5 py-1.5 font-mono text-right font-bold text-slate-800"><%= r.STEVILO %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Grid 4 (samo ZIS): Po EKSTERNI_ID -->
+    <% if (cfg.hasEksterni) { %>
+      <div class="bg-white border border-slate-200 rounded-xl shadow-sm flex flex-col overflow-hidden">
+        <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-start gap-1.5">
+          <span class="text-xs font-bold text-slate-800 mr-auto">Po `EKSTERNI_ID` (<%= perEksterni.length %>)</span>
+          <a :href="exportUrl('perEksterni', 'xlsx')" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold">XLSX</a>
+          <a :href="exportUrl('perEksterni', 'csv')" class="px-2 py-0.5 rounded bg-slate-700 hover:bg-slate-800 text-white text-[11px] font-semibold">CSV</a>
+        </div>
+        <div class="max-h-56 overflow-y-auto">
+          <table data-grid-filter="true" data-grid-id="zvop2-<%= cfg.slug %>-pereksterni-grid" class="min-w-full text-xs divide-y divide-slate-200">
+            <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+              <tr>
+                <th class="px-2.5 py-1.5 text-left">Eksterni ID</th>
+                <th class="px-2.5 py-1.5 text-right w-24">Število</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <% if (!perEksterni || perEksterni.length === 0) { %>
+                <tr><td colspan="2" class="px-3 py-4 text-center text-slate-400">Ni zapisov v obdobju.</td></tr>
+              <% } %>
+              <% (perEksterni || []).forEach(function(r) { const eid = r.EKSTERNI_ID; %>
+                <tr
+                  @click="drillFromSummary('eksterni', <%- JSON.stringify(eid === null || eid === undefined ? '' : String(eid)).replace(/"/g, '&quot;') %>)"
+                  title="Kliknite za podroben prikaz zapisov tega Eksternega ID"
+                  class="hover:bg-teal-50 cursor-pointer transition-colors"
+                >
+                  <td class="px-2.5 py-1.5 font-mono font-semibold text-teal-700"><%= eid ?? '(NULL)' %></td>
+                  <td class="px-2.5 py-1.5 font-mono text-right font-bold text-slate-800"><%= r.STEVILO %></td>
+                </tr>
+              <% }); %>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    <% } %>
+  </div>
+
+  <!-- 3. ISKALNA IN AKCIJSKA VRSTICA PODROBNE TABELE (pnlIskanje — VEDNO LEVO ZGORAJ) -->
+  <form
+    x-ref="searchForm"
+    method="GET"
+    action="/zvop2/<%= cfg.slug %>"
+    class="bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex flex-wrap items-center justify-start gap-2.5 text-xs"
+  >
+    <input type="hidden" name="run" value="1" />
+    <input type="hidden" name="skipDashLog" value="1" />
+    <input type="hidden" name="datumOd" :value="datumOd" />
+    <input type="hidden" name="datumDo" :value="datumDo" />
+    <input type="hidden" name="filterBy" :value="filterBy" />
+
+    <!-- Izključujoči preklopniki (cbGostId, cbVpisal, cbEksterni) -->
+    <div class="flex flex-wrap items-center gap-2 bg-slate-100 px-2.5 py-1.5 rounded-lg border border-slate-200">
+      <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+        <input
+          type="checkbox"
+          :checked="filterBy === 'subject'"
+          @change="toggleFilterMode('subject')"
+          class="rounded text-indigo-600"
+        />
+        <span><%= cfg.subjectLabel %></span>
+      </label>
+
+      <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+        <input
+          type="checkbox"
+          :checked="filterBy === 'vpisal'"
+          @change="toggleFilterMode('vpisal')"
+          class="rounded text-indigo-600"
+        />
+        <span>Vpisal</span>
+      </label>
+
+      <% if (cfg.hasEksterni) { %>
+        <label class="inline-flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+          <input
+            type="checkbox"
+            :checked="filterBy === 'eksterni'"
+            @change="toggleFilterMode('eksterni')"
+            class="rounded text-teal-600"
+          />
+          <span>Eksterni ID</span>
+        </label>
+      <% } %>
+    </div>
+
+    <!-- Iskalno polje SearchBox1 + skupni F2 modal (sharedF2LookupModal.ejs) -->
+    <div class="flex items-center gap-1">
+      <input
+        type="text"
+        name="q"
+        x-ref="searchBoxInput"
+        x-model="q"
+        @keydown.f2.prevent="openF2IfApplicable($event)"
+        :placeholder="filterBy === 'vpisal' ? 'Šifra Vpisal (prazno = NULL, F2)...' : (filterBy === 'eksterni' ? 'Eksterni ID (prazno = NULL)...' : (filterBy === 'subject' ? 'Šifra <%= cfg.subjectLabel %>...' : 'Prazno = vsi zapisi v obdobju'))"
+        class="w-56 sm:w-64 px-2.5 py-1.5 rounded-lg border border-slate-300 font-mono bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+      />
+      <button
+        type="button"
+        @click="openF2IfApplicable($event)"
+        title="F2 Iskalnik osebja / operaterja (@ros/skupni)"
+        class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-mono font-bold cursor-pointer"
+      >
+        🔍 F2
+      </button>
+    </div>
+
+    <!-- Primarna akcija: Iskanje -->
+    <button
+      type="submit"
+      class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shadow-sm cursor-pointer"
+    >
+      🔍 Iskanje
+    </button>
+
+    <!-- Varovani ZVOP-2 vpogled v kartico Gosta ali Osebe (btnGosti) -->
+    <button
+      type="button"
+      @click="inspectSelected(false)"
+      class="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-bold shadow-sm cursor-pointer"
+    >
+      🪪 <%= cfg.cardButtonLabel %>
+    </button>
+
+    <!-- Pomožne akcije: Izvoz podrobne tabele -->
+    <a
+      :href="exportUrl('detail', 'xlsx')"
+      class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+    >
+      📥 Izvoz Excel (.xlsx)
+    </a>
+    <a
+      :href="exportUrl('detail', 'csv')"
+      class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-800 text-white font-semibold"
+    >
+      📄 Izvoz CSV
+    </a>
+  </form>
+
+  <% if (detail.error) { %>
+    <div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-medium">
+      <%= detail.error %>
+    </div>
+  <% } %>
+
+  <!-- 4. VAROVANA KARTICA GOSTA / OSEBE (pnlGosti) -->
+  <%- include('zvop2/partials/subjectCard') %>
+
+  <!-- 5. GLAVNA PODROBNA TABELA (grd1 — iskanje po VSEH poljih z data-grid-filter="true") -->
+  <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+    <% if (detail.truncated) { %>
+      <div class="px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-900">
+        Prikazanih je prvih <strong><%= detail.rows.length %></strong> od skupaj <strong><%= detail.totalMatching %></strong> najdenih zapisov. Za celoten nabor zožite obdobje ali uporabite Izvoz Excel / CSV.
+      </div>
+    <% } %>
+    <table
+      data-grid-filter="true"
+      data-grid-id="zvop2-<%= cfg.slug %>-detail-grid"
+      class="min-w-full text-xs divide-y divide-slate-200"
+    >
+      <thead class="bg-slate-50 text-slate-600 uppercase text-[10px]">
+        <tr>
+          <% cfg.detailColumns.forEach(function(col) { %>
+            <th class="px-3 py-2 text-left"><%= col.label %></th>
+          <% }); %>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        <% if (!detail.searched) { %>
+          <tr>
+            <td colspan="<%= cfg.detailColumns.length %>" class="px-4 py-8 text-center text-slate-500">
+              Kliknite <strong>🔍 Iskanje</strong> (ali izberite vrstico v zgornjih povzetkih) za prikaz podrobnih zapisov v obdobju <strong><%= filters.datumOd %> – <%= filters.datumDo %></strong>.
+            </td>
+          </tr>
+        <% } else if (!detail.rows || detail.rows.length === 0) { %>
+          <tr>
+            <td colspan="<%= cfg.detailColumns.length %>" class="px-4 py-8 text-center text-slate-400">
+              Za izbrane pogoje v obdobju <%= filters.datumOd %> – <%= filters.datumDo %> ni najdenih zapisov.
+            </td>
+          </tr>
+        <% } else { %>
+          <% detail.rows.forEach(function(r, idx) {
+            const rowLite = {
+              VPISAL_OSEBA_ID: r.VPISAL_OSEBA_ID ?? null,
+              [cfg.subjectCol]: r[cfg.subjectCol] ?? null
+            };
+          %>
+            <tr
+              @click='selectDetailRow(<%= idx %>, <%- JSON.stringify(rowLite).replace(/</g, "\\u003c").replace(/\x27/g, "\\u0027") %>)'
+              :class="selectedRowIdx === <%= idx %> ? 'bg-indigo-50 ring-1 ring-inset ring-indigo-300' : 'hover:bg-slate-50'"
+              class="cursor-pointer transition-colors"
+            >
+              <% cfg.detailColumns.forEach(function(col) { %>
+                <% if (col.type === 'datetime') { %>
+                  <td class="px-3 py-1.5 font-mono whitespace-nowrap text-slate-700"><%= formatEuDateTime(r[col.key]) %></td>
+                <% } else if (col.type === 'int') { %>
+                  <td class="px-3 py-1.5 font-mono font-semibold text-slate-900"><%= r[col.key] ?? '' %></td>
+                <% } else { %>
+                  <td class="px-3 py-1.5 text-slate-800"><%= r[col.key] ?? '' %></td>
+                <% } %>
+              <% }); %>
+            </tr>
+          <% }); %>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
