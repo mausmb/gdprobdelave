@@ -7,7 +7,7 @@ git config --global credential.helper manager >nul 2>&1
 chcp 65001 >nul
 title ROS GDPR Obdelave - Git Commit in Push
 
-set "REPO_URL=https://github.com/mausmb/gdprobdelave.git"
+set "REPO_URL=https://github.com/ros-d-o-o/gdprobdelave.git"
 set "DEFAULT_BRANCH=main"
 set "NO_PAUSE=0"
 

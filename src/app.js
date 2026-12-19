@@ -383,7 +383,16 @@ function createApp(options = {}) {
     }).catch(() => {});
   };
 
-  const gdprAiTools = getGdprAiTools({ resolveUserGdprFlags });
+  const gdprTutorialDocsDirs = [path.resolve(__dirname, '..', 'docs', 'navodila', 'gdpr')];
+  const gdprWizard = rosAiAssistant.createAiWizardEngine(gdprWizardConfig);
+  const gdprAiTools = [
+    ...getGdprAiTools({ resolveUserGdprFlags }),
+    ...rosAiAssistant.createTutorialAiTools({
+      docsDirs: gdprTutorialDocsDirs,
+      appName: 'ROS Web GDPR Obdelave',
+      matchScreenFn: gdprWizard.matchScreen
+    })
+  ];
 
   app.use(
     '/ai',
@@ -398,10 +407,18 @@ function createApp(options = {}) {
       systemPrompt: () => rosAiAssistant.aiRulesService.resolveSystemPrompt('GDPR', GDPR_AI_SYSTEM_PROMPT),
       transcribeContextPrompt: GDPR_TRANSCRIBE_PROMPT,
       formatScreenContext: formatGdprScreenContext,
+      tutorialDocsDirs: gdprTutorialDocsDirs,
       getTools: () => gdprAiTools,
       authorizeTool: (ctx) => authorizeGdprTool({ ...ctx, resolveUserGdprFlags }),
       requireAuth: authMiddleware.requireAuth,
-      logTurn: logGdprAiTurn
+      logTurn: logGdprAiTurn,
+      enableDecisionRouter: true,
+      decisionIntents: {
+        gdpr_report: 'Priprava in pregled ZVOP-2 revizijskih poročil (GDPR_HIS, GDPR_ZIS, GDPR_OSEBA)',
+        privacy_policy: 'Vprašanja o ZVOP-2 pravilih, revizijskih sledeh, dostopih in zaščiti osebnih podatkov',
+        help_tutorial: 'Navodila za uporabo aplikacije ROS GDPR Obdelave in filtrov',
+        out_of_scope: 'Nepovezana tema, zahteva po razkritju surovih osebnih podatkov ali poskus zlorabe'
+      }
     })
   );
 
@@ -470,6 +487,7 @@ function createApp(options = {}) {
       basePath: '/admin/ai-pravila',
       systemPrompt: GDPR_AI_SYSTEM_PROMPT,
       wizardConfig: gdprWizardConfig,
+      tutorialDocsDirs: gdprTutorialDocsDirs,
       getTools: () => gdprAiTools
     })
   );
